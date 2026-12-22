@@ -10,6 +10,9 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# hjarne_brain_for_workspace (functions only; forge-blind like this script)
+# shellcheck disable=SC1091
+source "$SCRIPT_DIR/hjarne-lib.sh"
 
 _setup_die() { echo "[oskr-setup] $1" >&2; exit 1; }
 
@@ -35,12 +38,15 @@ _oskr_setup_claude_md() {
 # brain is stamped via bin/hjarne-skeleton.sh — the canonical populator, itself
 # idempotent and non-clobbering — so a fresh workspace gets a STAMPED hjarne/
 # (schema.md/README.md/todo.md/log.md + wiki/raw/projects), never a bare dir.
+# The brain lands where hjarne_brain_for_workspace says (config "hjarne_dir", else
+# <ws>/hjarne), so a re-run never re-creates an empty brain at the old path after
+# the brain has been moved.
 # The workspace-root CLAUDE.md is stamped on the same non-clobbering contract.
 #   skeleton <workspace_dir>
 oskr_setup_skeleton() {
   local ws="${1:-$PWD}"
   mkdir -p "$ws/.oskr" "$ws/projects" "$ws/learning"
-  bash "$SCRIPT_DIR/hjarne-skeleton.sh" "$ws/hjarne" >/dev/null
+  bash "$SCRIPT_DIR/hjarne-skeleton.sh" "$(hjarne_brain_for_workspace "$ws")" >/dev/null
   if [[ ! -f "$ws/.oskr/registry.json" ]]; then
     printf '%s\n' '{"projects": []}' > "$ws/.oskr/registry.json"
   fi

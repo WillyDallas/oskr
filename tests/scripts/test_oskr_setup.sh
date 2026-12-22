@@ -78,4 +78,12 @@ assert_eq "github"     "$(jq -r .forge "$WS4/.oskr/config.json")"        "bootst
 # re-bootstrap on a configured workspace refuses (guard inherited from write-config)
 if "$SETUP" bootstrap "$WS4" 2>/dev/null; then echo "FAIL: re-bootstrap did not refuse" >&2; exit 1; fi
 
+# ---- skeleton honors hjarne_dir: a relocated brain is not re-created at <ws>/hjarne ----
+WS5="$TMPROOT/ws-moved"
+mkdir -p "$WS5/.oskr"
+printf '{"version":1,"hjarne_dir":"%s"}\n' "$TMPROOT/vault/claude/hjarne" > "$WS5/.oskr/config.json"
+"$SETUP" skeleton "$WS5"
+test -f "$TMPROOT/vault/claude/hjarne/schema.md" || { echo "FAIL: skeleton ignored hjarne_dir" >&2; exit 1; }
+! test -e "$WS5/hjarne" || { echo "FAIL: skeleton re-created <ws>/hjarne despite hjarne_dir" >&2; exit 1; }
+
 echo "test_oskr_setup skeleton: PASS"

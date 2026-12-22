@@ -2,7 +2,8 @@
 # hjarne-lib.sh — the brain write seam: oskr's pure-filesystem knowledge helpers.
 # Sourceable; not directly executable. Forge-blind (no gh, no curl).
 #
-# These helpers file durable knowledge into the project brain (<workspace>/hjarne):
+# These helpers file durable knowledge into the project brain (<workspace>/hjarne, or
+# wherever .oskr/config.json's "hjarne_dir" points — see hjarne_brain_for_workspace):
 # raw archival, wiki routing, an append-only log, version-stamped pages, an inbox
 # stage/drain, and the hjarne_integrate orchestrator. The /hjarne skill drives them.
 #
@@ -11,12 +12,36 @@
 # functions only — no top-level statement runs, so it is safe to `source` under
 # `set -euo pipefail`.
 
-# Echo the brain root: <workspace>/hjarne. Propagates blacksmith_workspace_dir's
-# loud error to stderr when no workspace resolves.
+# Echo the brain root for an explicit workspace dir. Default <workspace>/hjarne;
+# .oskr/config.json's optional "hjarne_dir" relocates it (e.g. into an Obsidian
+# vault): an absolute path is used as-is, "~/..." expands against $HOME, anything
+# else is relative to the workspace root. A missing, empty, null or unreadable
+# value keeps the default. Echoes only — it never creates the dir; callers gate on
+# schema.md as before. Takes the workspace explicitly so oskr-setup's skeleton
+# verb, which anchors at a dir instead of walking up to .oskr/, resolves the same
+# brain the runtime helpers do.
+# hjarne_brain_for_workspace <workspace_dir>
+hjarne_brain_for_workspace() {
+  local ws="$1" dir=""
+  if [[ -f "$ws/.oskr/config.json" ]]; then
+    dir=$(jq -r '.hjarne_dir // ""' "$ws/.oskr/config.json" 2>/dev/null) || dir=""
+  fi
+  dir="${dir%/}"
+  # shellcheck disable=SC2088  # matching a literal "~/" prefix, not expanding it
+  case "$dir" in
+    "")     echo "$ws/hjarne" ;;
+    "~/"*)  echo "$HOME/${dir:2}" ;;   # ${var:offset}, not ${var#\~/}: same in bash and zsh
+    /*)     echo "$dir" ;;
+    *)      echo "$ws/$dir" ;;
+  esac
+}
+
+# Echo the brain root of the workspace that $PWD (or OSKR_WORKSPACE) resolves to.
+# Propagates blacksmith_workspace_dir's loud error to stderr when no workspace resolves.
 hjarne_resolve_brain() {
   local ws
   ws=$(blacksmith_workspace_dir) || return 1
-  echo "$ws/hjarne"
+  hjarne_brain_for_workspace "$ws"
 }
 
 # The SINGLE raw-path derivation (§6A). Used by BOTH hjarne_archive_raw (write)
@@ -189,7 +214,7 @@ hjarne_inbox_drain() {
 hjarne_register_pointer() {
   local topic="$1" content="$2" ref="${3:-$1}"
   local brain slug today dir digest
-  # No-op gate scoped to brain-unstamped. hjarne_resolve_brain echoes <ws>/hjarne
+  # No-op gate scoped to brain-unstamped. hjarne_resolve_brain echoes the brain path
   # UNCONDITIONALLY and fails only when blacksmith_workspace_dir dies; research always
   # runs in a workspace, so the resolve-fail half is effectively unreachable — the
   # schema.md stamp check (same gate as hjarne_integrate: a bare mkdir'd hjarne/ is

@@ -81,6 +81,14 @@ Holds only **non-secret** shared defaults — credentials live in the workspace 
   "forge": "github",              // default backend for new projects
   "base_branch": "main",          // default base branch
   "github":  { "owner": "" },     // optional default GitHub owner
-  "forgejo": { "base_url": "" }   // optional default Forgejo base URL
+  "forgejo": { "base_url": "" },  // optional default Forgejo base URL
+  "hjarne_dir": ""                // optional brain location (see below)
 }
 ```
+
+`hjarne_dir` moves the brain out of `<workspace>/hjarne`, for example into an
+Obsidian vault. An absolute path is used as-is, `~/…` expands against `$HOME`,
+anything else is relative to the workspace root. Unset, empty or unreadable means
+the default. Every brain read and write resolves through
+`hjarne_brain_for_workspace` (`bin/hjarne-lib.sh`), including the setup skeleton.
+oskr never moves an existing brain: move the folder first, then set the key.
