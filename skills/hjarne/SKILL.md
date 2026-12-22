@@ -5,7 +5,7 @@ argument-hint: "integrate | drain | register-pointer"
 allowed-tools: Bash Read Glob Grep
 ---
 
-`hjarne` is the project brain (`<workspace>/hjarne`). This skill is its **write seam**:
+`hjarne` is the project brain (`<workspace>/hjarne`, or the `hjarne_dir` set in `.oskr/config.json`; `hjarne_resolve_brain` prints the live path). This skill is its **write seam**:
 distil a note into a schema-shaped page, then file it through the `hjarne_*` helpers in
 `bin/hjarne-lib.sh`. The helpers are pure filesystem and forge-blind — this skill owns the
 **judgement** (what to distil, where it routes, the note-unique provenance); the helpers own
