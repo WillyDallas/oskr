@@ -273,6 +273,25 @@ oskr_setup_save() {
     commit -q -m "$msg"
 }
 
+# Echo the folder holding every project's memory. Default <ws>/memory;
+# .oskr/config.json's optional "memory_dir" relocates it, with the same path rules
+# as hjarne_dir (absolute as-is, "~/..." against $HOME, else workspace-relative).
+# Exit 0 when relocated, 1 for the default, so callers can tell the two apart.
+_setup_memory_root() {
+  local ws="$1" dir=""
+  if [[ -f "$ws/.oskr/config.json" ]]; then
+    dir=$(jq -r '.memory_dir // ""' "$ws/.oskr/config.json" 2>/dev/null) || dir=""
+  fi
+  dir="${dir%/}"
+  # shellcheck disable=SC2088  # matching a literal "~/" prefix, not expanding it
+  case "$dir" in
+    "")     echo "$ws/memory"; return 1 ;;
+    "~/"*)  echo "$HOME/${dir:2}" ;;
+    /*)     echo "$dir" ;;
+    *)      echo "$ws/$dir" ;;
+  esac
+}
+
 # memory-link <workspace_dir> <name> [--from <dir>] — move a project's Claude Code
 # auto-memory into the workspace repo (<ws>/memory/<name>/) so it travels with
 # save + the workspace remote. Points the project at it via autoMemoryDirectory in
@@ -282,6 +301,9 @@ oskr_setup_save() {
 # (never moved) and only into an empty target, so re-runs never clobber.
 # --from defaults to Claude Code's per-repo dir, keyed by the checkout path with
 # `/` and `.` mapped to `-`. Commits nothing in either repo.
+# With "memory_dir" set the memory goes to <memory_dir>/<name> and the pointer to
+# .claude/settings.local.json instead: a personal path must not be committed.
+# Claude Code reads the main checkout's local file from worktrees too.
 oskr_setup_memory_link() {
   [[ $# -ge 2 ]] || _setup_die "usage: memory-link <workspace_dir> <name> [--from <dir>]"
   local ws="$1" name="$2"; shift 2
@@ -293,8 +315,10 @@ oskr_setup_memory_link() {
     esac
   done
   ws="$(cd "$ws" && pwd)"
-  local proj="$ws/projects/$name" mem="$ws/memory/$name" settings dir_ref
+  local proj="$ws/projects/$name" mem settings settings_name=settings.json dir_ref
   [[ -d "$proj/.git" ]] || _setup_die "memory-link: projects/$name is not cloned"
+  if mem="$(_setup_memory_root "$ws")"; then settings_name=settings.local.json; fi
+  mem="$mem/$name"
 
   mkdir -p "$mem"
   [[ -n "$from" ]] \
@@ -307,8 +331,13 @@ oskr_setup_memory_link() {
     "$HOME"/*) dir_ref="~/${mem#"$HOME"/}" ;;
     *)         dir_ref="$mem" ;;
   esac
-  settings="$proj/.claude/settings.json"
+  settings="$proj/.claude/$settings_name"
   mkdir -p "$proj/.claude"
+  if [[ "$settings_name" == settings.local.json ]] \
+    && ! git -C "$proj" check-ignore -q .claude/settings.local.json; then
+    mkdir -p "$proj/.git/info"
+    printf '\n%s\n' '.claude/settings.local.json' >> "$proj/.git/info/exclude"
+  fi
   [[ -f "$settings" ]] || printf '{}\n' > "$settings"
   jq --arg d "$dir_ref" '.autoMemoryDirectory = $d' "$settings" > "$settings.tmp" \
     && mv "$settings.tmp" "$settings"

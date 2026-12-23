@@ -219,7 +219,10 @@ On a clone failure, say which project failed and that it is usually ssh access
 **J5 — Per project, report what is still manual.** For each cloned project:
 - `.env.example` present → "copy to `.env` and fill it in yourself".
 - The project's `CLAUDE.md` names its toolchain — point at it; don't install anything.
-- **Memory.** Read `jq -r '.autoMemoryDirectory // ""' projects/<name>/.claude/settings.json`.
+- **Memory.** If `.oskr/config.json` sets `memory_dir`, run
+  `"${CLAUDE_PLUGIN_ROOT}/bin/oskr-setup.sh" memory-link "$WS" <name>`: it points this
+  machine at `<memory_dir>/<name>` through the gitignored `.claude/settings.local.json`,
+  so there is nothing to commit. Otherwise read `jq -r '.autoMemoryDirectory // ""' projects/<name>/.claude/settings.json`.
   If set, check it resolves (expand a leading `~/` to `$HOME/`) to `$WS/memory/<name>`;
   if not, warn that the workspace sits at a different path than on the machine that
   linked it, so this machine's sessions write memory elsewhere. If unset, offer
