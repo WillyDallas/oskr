@@ -182,7 +182,7 @@ git clone "<clone URL>" "$WS/projects/$NAME" && cd "$WS/projects/$NAME"
 ```
 
 A cloned repo that already carries `harness-config.json` is already oskr-shaped:
-`"${CLAUDE_PLUGIN_ROOT}/bin/registry.sh" add` only, then the summary. Otherwise proceed by the 1f decision.
+`"${CLAUDE_PLUGIN_ROOT}/bin/registry.sh" add` only, then link memory (below) and the summary. Otherwise proceed by the 1f decision.
 
 ### The 1f decision (import/clone)
 
@@ -207,7 +207,7 @@ A cloned repo that already carries `harness-config.json` is already oskr-shaped:
 
   > workspace has unpushed commits; run `git -C "$WS" push` when ready
 
-  Done.
+  Then link memory (below).
 - **Empty (fresh board, no migration)**: `cat "$INTERVIEW_CFG" > harness-config.json`,
   re-point `HARNESS_CONFIG` at it, then the board-provisioning tail.
 - **Full migration — strictly this order** (the board exists *before* anything re-emits
@@ -251,6 +251,22 @@ ITEM=$(blacksmith_find_item "$NUM")
 blacksmith_move_issue "$ITEM" "Scoping"
 blacksmith_issue_close "$NUM"
 ```
+
+### Link project memory (every arm, last)
+
+Only when the workspace config sets `memory_dir`; otherwise skip silently.
+
+```bash
+if jq -e '(.memory_dir // "") != ""' "$WS/.oskr/config.json" >/dev/null 2>&1; then
+  "${CLAUDE_PLUGIN_ROOT}/bin/oskr-setup.sh" memory-link "$WS" "$NAME"
+fi
+```
+
+**Import arm:** Claude Code keyed any existing memory by the *old* path, so add
+`--from "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/<key>/memory"`, where `<key>` is
+the absolute `$SRC` with `/` and `.` replaced by `-`. The memory is copied, never
+deleted. The pointer lands in the gitignored `.claude/settings.local.json`: nothing to
+commit, and it takes effect in the next session.
 
 ## Step 3: Final summary
 

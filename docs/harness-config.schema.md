@@ -82,7 +82,8 @@ Holds only **non-secret** shared defaults — credentials live in the workspace 
   "base_branch": "main",          // default base branch
   "github":  { "owner": "" },     // optional default GitHub owner
   "forgejo": { "base_url": "" },  // optional default Forgejo base URL
-  "hjarne_dir": ""                // optional brain location (see below)
+  "hjarne_dir": "",               // optional brain location (see below)
+  "memory_dir": ""                // optional project-memory location (see below)
 }
 ```
 
@@ -92,3 +93,9 @@ anything else is relative to the workspace root. Unset, empty or unreadable mean
 the default. Every brain read and write resolves through
 `hjarne_brain_for_workspace` (`bin/hjarne-lib.sh`), including the setup skeleton.
 oskr never moves an existing brain: move the folder first, then set the key.
+
+`memory_dir` does the same for Claude Code's project memory, with the same path
+rules. Each project gets `<memory_dir>/<name>`. When it is set, `init-project` links
+every new project, and `oskr-setup.sh memory-link` writes the pointer to the
+gitignored `.claude/settings.local.json`. Unset, memory-link uses
+`<workspace>/memory/<name>` and the tracked `.claude/settings.json`.

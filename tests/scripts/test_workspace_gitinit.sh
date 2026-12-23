@@ -265,6 +265,37 @@ assert_eq "$(cd "$WS9B" && pwd)/memory/q" \
   "$(jq -r .autoMemoryDirectory "$WS9B/projects/q/.claude/settings.json")" \
   "absolute path outside HOME" || exit 1
 test -d "$WS9B/memory/q" || { echo "FAIL: memory dir not created" >&2; exit 1; }
+
+# memory_dir in .oskr/config.json relocates memory; the pointer goes to the
+# gitignored local file and the tracked one is left alone
+WS9C="$HOME9/ws-c"
+"$SETUP" skeleton "$WS9C"; git init -q "$WS9C/projects/r"
+mkdir -p "$WS9C/projects/r/.claude"
+echo '{"permissions":{"allow":["Bash(ls)"]}}' > "$WS9C/projects/r/.claude/settings.local.json"
+echo '{"version":1,"memory_dir":"~/vault/memory/"}' > "$WS9C/.oskr/config.json"
+for _ in 1 2; do  # twice: idempotent
+  HOME="$HOME9" GIT_CONFIG_GLOBAL=/dev/null "$SETUP" memory-link "$WS9C" r --from "$SRC9"
+done
+test -f "$HOME9/vault/memory/r/MEMORY.md" || { echo "FAIL: memory_dir target not filled" >&2; exit 1; }
+! test -e "$WS9C/memory" || { echo "FAIL: <ws>/memory created despite memory_dir" >&2; exit 1; }
+LOCAL9="$WS9C/projects/r/.claude/settings.local.json"
+assert_eq "~/vault/memory/r" "$(jq -r .autoMemoryDirectory "$LOCAL9")" "memory_dir pointer" || exit 1
+assert_eq "Bash(ls)" "$(jq -r '.permissions.allow[0]' "$LOCAL9")" "local settings keys preserved" || exit 1
+! test -e "$WS9C/projects/r/.claude/settings.json" \
+  || { echo "FAIL: memory_dir wrote the tracked settings.json" >&2; exit 1; }
+assert_eq "" "$(HOME="$HOME9" GIT_CONFIG_GLOBAL=/dev/null git -C "$WS9C/projects/r" status --porcelain)" \
+  "local settings are ignored" || exit 1
+assert_eq "1" "$(grep -c 'settings.local.json' "$WS9C/projects/r/.git/info/exclude")" \
+  "exclude line added once" || exit 1
+
+# empty memory_dir -> default location; relative -> under the workspace
+echo '{"memory_dir":""}' > "$WS9C/.oskr/config.json"; git init -q "$WS9C/projects/s"
+HOME="$HOME9" "$SETUP" memory-link "$WS9C" s --from "$SRC9"
+assert_eq "~/ws-c/memory/s" "$(jq -r .autoMemoryDirectory "$WS9C/projects/s/.claude/settings.json")" \
+  "empty memory_dir -> default" || exit 1
+echo '{"memory_dir":"mem"}' > "$WS9C/.oskr/config.json"; git init -q "$WS9C/projects/t"
+HOME="$HOME9" "$SETUP" memory-link "$WS9C" t --from "$SRC9"
+test -f "$WS9C/mem/t/MEMORY.md" || { echo "FAIL: relative memory_dir" >&2; exit 1; }
 echo "test_workspace_gitinit T9 memory-link: PASS"
 
 # ============================ T10: pull =======================================
